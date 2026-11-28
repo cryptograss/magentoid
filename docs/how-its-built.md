@@ -88,9 +88,11 @@ The same small question says which emergents are at work where, which is what th
 
 Only magenta knows who's signed in. When the game is served from magenta's own address, your browser sends
 magenta's sign-in cookie along with its first question (`/game/hello`). The server passes that one cookie to
-magenta, asks "whose browser is this?", and gives your browser a **ticket**: your name, an hour it runs out,
-and a signature only this server can make. You show the ticket at each cavern. The server keeps no cookie and
-no list of who's signed in.
+magenta, asks "whose browser is this?", and gives your browser a **ticket**: your name, the time it runs out
+(twelve hours on), and a signature only this server can make. You show the ticket at each cavern. The server
+keeps no cookie and no list of who's signed in, so signing out of magenta doesn't take a ticket back: until it
+runs out, or the server restarts, the game still knows you. Your words don't go with it, though. Those are
+posted with magenta's cookie, so signed out, magenta refuses them and the scribe stops.
 
 Anyone without a ticket is a guest, and types a name. A guest can't take a name that's somebody's: a stranger
 who types "justin" walks in as "~justin".
@@ -100,7 +102,8 @@ who types "justin" walks in as "~justin".
 Nothing. A browser *asks*; the room decides (`CavernRoom.ts`):
 
 - **Walking.** Your browser moves you at once, so it feels quick, and tells the room where you are ten times a
-  second. The room checks each step is one you could have walked, to a place you can stand. If not, it tells
+  second. The room checks each step is short enough to have walked, and ends where you can stand. It doesn't
+  check the line between: a step is short enough that this doesn't matter. If not, it tells
   you where you really are.
 - **The circle.** The room says who's in it and whether each may speak. It passes call set-up notes only
   between two people who are both in it.
@@ -144,9 +147,11 @@ become: bold, a link, a recording's player. Its tests throw scripts at it.
 In a Mood's cavern, signed in, joining the circle starts the scribe:
 
 1. `call.ts` listens to your microphone many times a second and decides whether you're speaking.
-2. `segmenter.ts` decides where one thing you said ends: after a pause of a little over a second, or at a
-   minute. It drops silence and coughs. It also keeps to magenta's pace (six voice requests a minute from
-   one browser) by holding a memo open until there's room.
+2. `segmenter.ts` decides where one thing you said ends: after a pause of 1.2 seconds, or at a minute. It
+   drops silence and coughs. It also keeps to magenta's pace by holding a memo open until there's room, for
+   at most a minute and a half. magenta takes six voice requests in each minute of its clock from one
+   signed-in browser, counting magenta's own read-alouds in the same six; the segmenter cuts at most five in
+   any sixty seconds, leaving one spare.
 3. `scribe.ts` records each piece and posts it to magenta as a voice memo, then as a message linking the
    memo. magenta's own Scribe writes the words out after the link. That's the same road a memo takes from
    magenta's page, so the emergents read it the same way, and "Magent, …" said aloud wakes magent.
@@ -182,12 +187,17 @@ but your own machine.
 
 ## The tests
 
-`npm test` runs three kinds:
+`npm test` runs four kinds:
 
 - **The rules** (`src/world/*.test.ts`, `src/client/**/*.test.ts`): plain functions, plain answers.
 - **Reading magenta** (`src/server/magenta.test.ts`, `keeper.test.ts`): against answers copied from the real
   magenta, and against the stand-in.
 - **The rooms** (`src/server/CavernRoom.test.ts`): the real server, real clients, a stand-in magenta behind.
+- **The doors** (`src/server/tickets.test.ts`, `front.test.ts`): a forged or run-out ticket is refused, and the
+  stand-in, through the gateway, keeps magenta's rules for writing.
+
+What none of them run: `scribe.ts` posting a memo and what it does when magenta says no, `call.ts`, `mesh.ts`
+and `theater.ts`. The playtest below is the only thing that drives those.
 
 And one that isn't run by `npm test`, because it needs a browser:
 
