@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EMERGENTS, colourOf, guestName } from "./people";
 
 describe("names and colours", () => {
-  const taken = new Set(["justin", "magent", "skyler"]);
-
   it("gives each emergent its own colour, and everyone else one made from their name", () => {
     expect(colourOf("magent")).toBe(0xff67fd);
     expect(colourOf("blu")).toBe(EMERGENTS.blu);
@@ -11,18 +9,24 @@ describe("names and colours", () => {
     expect(colourOf("skyler")).not.toBe(colourOf("fibonacci"));
   });
 
-  it("marks a guest who types a name that's somebody's", () => {
-    expect(guestName("Justin", taken)).toBe("~Justin");
-    expect(guestName("magent", taken)).toBe("~magent");
-    expect(guestName("wanderer", taken)).toBe("wanderer");
+  it("marks every guest, so no name a guest types can pass for somebody's", () => {
+    expect(guestName("Justin")).toBe("~Justin");
+    expect(guestName("magent")).toBe("~magent");
+    expect(guestName("wanderer")).toBe("~wanderer");
+    // What a second signed-in Justin is called (CavernRoom's unusedName), typed by a stranger.
+    expect(guestName("justin 2")).toBe("~justin 2");
+    // "re" with a Cyrillic "е": a different name to a computer, the same one to the eye.
+    expect(guestName("r\u0435")).toBe("~r\u0435");
     expect(colourOf("~magent")).toBe(colourOf("magent"));
   });
 
-  it("cleans up whatever a guest typed", () => {
-    expect(guestName("  <b>Earl</b>\u0000   Scruggs  ", taken)).toBe("bEarlb Scruggs");
-    expect(guestName("x".repeat(80), taken)).toHaveLength(20);
-    expect(guestName("", taken)).toBe("traveller");
-    expect(guestName(42, taken)).toBe("traveller");
-    expect(guestName("~~~", taken)).toBe("traveller");
+  it("cleans up whatever a guest typed, and won't let them type the mark away", () => {
+    expect(guestName("  <b>Earl</b>\u0000   Scruggs  ")).toBe("~bEarlb Scruggs");
+    expect(guestName("x".repeat(80))).toBe(`~${"x".repeat(20)}`);
+    expect(guestName("")).toBe("~traveller");
+    expect(guestName(42)).toBe("~traveller");
+    expect(guestName("~~~")).toBe("~traveller");
+    // Marks that look like "~", or would put the name on a line of its own, go the same way.
+    for (const typed of ["～justin", "˜justin", "\u223cjustin", "\u200bjustin", "\njustin"]) expect(guestName(typed), JSON.stringify(typed)).toBe("~justin");
   });
 });

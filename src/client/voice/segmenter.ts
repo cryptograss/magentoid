@@ -30,9 +30,18 @@ export class Segmenter {
   private began: number;
   private spoken = 0;
   private lastSpokeAt = 0;
-  private keptAt: number[] = [];
 
-  constructor(now: number, private readonly pace = PACE) {
+  constructor(
+    now: number,
+    private readonly pace = PACE,
+    /**
+     * When each memo of the last minute was kept. magenta's pace is for the
+     * browser, not for one circle, so the call hands every segmenter the same
+     * tally: leave a circle and join again, or walk on into the next cavern's,
+     * and the count carries over.
+     */
+    private readonly kept: number[] = [],
+  ) {
     this.began = now;
   }
 
@@ -63,10 +72,10 @@ export class Segmenter {
 
     // Five memos in the last minute, and the sixth waits: it stays open, gathering whatever
     // else you say, until there's room. It still can't grow for ever.
-    this.keptAt = this.keptAt.filter((at) => now - at < 60_000);
-    const room = this.keptAt.length < this.pace.perMinute;
+    while (this.kept.length && now - this.kept[0] >= 60_000) this.kept.shift();
+    const room = this.kept.length < this.pace.perMinute;
     if ((room && (finished || length >= this.pace.longest)) || length >= this.pace.longest * 1.5) {
-      this.keptAt.push(now);
+      this.kept.push(now);
       return this.cut(now, "keep");
     }
     return null;

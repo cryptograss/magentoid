@@ -48,8 +48,8 @@ export interface MapNow {
   atlas: Keeper["atlas"];
   /** By Mood: how lively it's been, and who spoke last. */
   moods: Record<string, { warmth: number; lastBy: string | null; lastAt: string | null }>;
-  /** By cavern: the travellers in it right now. */
-  here: Record<string, string[]>;
+  /** By cavern: the travellers in it right now. `known`: signed in to magenta, so the name is really theirs. */
+  here: Record<string, { name: string; known: boolean }[]>;
   /** By Mood: the emergents at work in it right now. */
   busy: Record<string, { emergent: string; doing: string }[]>;
   block: number | null;
@@ -79,7 +79,7 @@ function routes(app: Application) {
       const atlas = await keeper.freshAtlas();
       const rooms = await matchMaker.query({ name: "cavern" });
       const here: MapNow["here"] = {};
-      for (const room of rooms) if (room.metadata?.cavern) here[room.metadata.cavern] = room.metadata.names ?? [];
+      for (const room of rooms) if (room.metadata?.cavern) here[room.metadata.cavern] = room.metadata.here ?? [];
       const now: MapNow = {
         atlas,
         moods: Object.fromEntries([...keeper.moods].map(([slug, mood]) => [slug, { warmth: mood.warmth, lastBy: mood.lastBy, lastAt: mood.lastAt }])),

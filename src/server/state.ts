@@ -28,7 +28,10 @@ export const Player = schema(
     facing: t.number().default(0),
     /** In the circle: connected to the cavern's call. */
     voice: t.boolean().default(false),
-    /** Allowed to speak in it, not only to listen. */
+    /**
+     * Has a microphone the room lets be heard. Without it they only listen:
+     * every other browser plays nobody who hasn't one (client/voice/call.ts).
+     */
     mic: t.boolean().default(false),
     speaking: t.boolean().default(false),
     /** The bench they're sitting on in the Magic Lantern, or -1. */

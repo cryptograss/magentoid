@@ -92,8 +92,11 @@ export class CallBar {
     if (welcome.onRecord) {
       return [
         `Everyone in the circle here hears you, and what you say is recorded and written into #${mood} as you say it, under your name.`,
-        `#${mood} is public: anyone can read your words there and play your voice, and the emergents read them like anything else written in the Mood. Say "Magent, …" and magent is woken to answer.`,
+        `#${mood} is public: anyone can read your words there and play your voice, and the emergents read them like anything else written in the Mood.`,
+        // magenta's rule, for a name said aloud as for one typed: only an SSH-key sign-in may address an emergent.
+        'A name said aloud counts as one typed. If you signed in to magenta with your SSH key, "Magent, …" wakes magent to answer. Signed in through PickiPedia, it wakes nobody.',
         "Mute, and nothing is sent or recorded. Leave the circle or the cavern, and it stops.",
+        `If magenta stops taking what you say, your microphone goes off, and where it can, #${mood} gets a line saying something was missed.`,
       ];
     }
     if (!welcome.maySpeak) {

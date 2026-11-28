@@ -65,9 +65,10 @@ export class MapPanel {
       warm.style.opacity = String(0.12 + 0.88 * (mood?.warmth ?? (cavern.mood ? 0 : 0.5)));
       // Who's in the cavern now, and which emergents are at work in its Mood.
       const people = el("span", { class: "who" });
-      for (const name of now.here[cavern.id] ?? []) {
-        const who = el("b", { text: ` ${name}` });
-        who.style.color = css(colourOf(name));
+      for (const traveller of now.here[cavern.id] ?? []) {
+        // As on the figures in the cave: somebody magenta knows is named plainly, and a guest in dim italics.
+        const who = el(traveller.known ? "b" : "i", { text: ` ${traveller.name}`, class: traveller.known ? "" : "guest" });
+        who.style.color = css(colourOf(traveller.name));
         people.append(who);
       }
       for (const work of (cavern.mood && now.busy[cavern.mood]) || []) {

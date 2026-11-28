@@ -71,7 +71,7 @@ export interface Page {
 }
 
 export interface Magenta {
-  moods(): Promise<{ moods: MoodSummary[]; names: string[] }>;
+  moods(): Promise<MoodSummary[]>;
   live(): Promise<Record<string, LiveMood>>;
   turns(slug: string, ask?: { after?: string; before?: string; limit?: number }): Promise<Page>;
   todo(slug: string): Promise<Todo[]>;
@@ -115,10 +115,7 @@ export function httpMagenta(base: string, pickipedia: string): Magenta {
   return {
     async moods() {
       const body = await ask("/api/moods/");
-      return {
-        moods: list(body?.moods).map(toSummary),
-        names: list(body?.people).map((person) => text(person?.name)).filter(Boolean),
-      };
+      return list(body?.moods).map(toSummary);
     },
     async live() {
       const body = await ask("/api/moods/live/");

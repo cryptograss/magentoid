@@ -55,7 +55,10 @@ export class Theater {
   ) {
     this.screens = new Mesh(hello.ice, {
       send: (to, data) => this.link.send("rtc", { to, purpose: "screen", data }),
-      onStream: (_, stream) => {
+      // A browser shows what the room says is on, not whatever it's sent: the picture is taken from whoever's sharing, and nobody else.
+      onStream: (peer, stream) => {
+        const show = this.link.state?.show;
+        if (show?.kind !== "screen" || peer !== show.src) return;
         this.theirScreen = stream;
         if (this.made.startsWith("screen|") && this.player) (this.player.element as HTMLVideoElement).srcObject = stream;
       },
@@ -87,12 +90,18 @@ export class Theater {
   /** A set-up note for a shared screen has come through the room. */
   hear(from: string, data: unknown) {
     const show = this.link.state?.show;
-    if ((data as { want?: boolean } | null)?.want) {
+    if (show?.kind !== "screen") return;
+    const mine = show.src === this.welcome?.you;
+    const note = (data ?? {}) as { want?: boolean; sdp?: { type?: string } };
+    if (note.want) {
       // Somebody watching asks for the picture. If it's ours, ring them with it.
-      if (this.myScreen && show?.kind === "screen" && show.src === this.welcome?.you) void this.screens.ring(from);
-    } else if (show?.kind === "screen") {
-      void this.screens.hear(from, data);
+      if (mine && this.myScreen) void this.screens.ring(from);
+      return;
     }
+    // The picture goes one way, and so does the opening offer: from whoever's sharing. They take no offer
+    // themselves (only answers to their own), and nobody watching takes anything from anyone else.
+    if (mine ? note.sdp?.type === "offer" : from !== show.src) return;
+    void this.screens.hear(from, data);
   }
 
   /** Put the player right. Called a few times a second. */

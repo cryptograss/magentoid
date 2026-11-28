@@ -105,7 +105,7 @@ async function start(hello: Hello, name: string) {
   const magenta = new MagentaApi(hello.magenta);
   const panel = new FeedPanel(hello, magenta);
   const map = new MapPanel(() => readMap());
-  const call = new Call(link, hello, magenta, (state) => callBar.draw(state));
+  const call = new Call(link, hello, magenta, (state) => callBar.draw(state), toast);
   const callBar = new CallBar(call);
   const theater = new Theater(link, hello, () => fromServer<{ releases: Release[] }>("releases").then((answer) => answer.releases).catch(() => []));
   for (const id of ["where", "buttons", "bars"]) byId(id).hidden = false;

@@ -90,7 +90,7 @@ const known = (name: string) => ({ ticket: tickets.issue(name) });
 describe("walking into a cavern", () => {
   it("tells a traveller where they are and what's been said there", async () => {
     const { heard, room } = await enter("ops", { name: "wanderer" });
-    expect(heard.welcome).toMatchObject({ name: "wanderer", known: false, onRecord: false, maySpeak: false, mayPutLinks: false });
+    expect(heard.welcome).toMatchObject({ name: "~wanderer", known: false, onRecord: false, maySpeak: false, mayPutLinks: false });
     expect(heard.welcome!.cavern).toEqual(room["cavern"]);
     expect(heard.news[0].backlog).toBe(true);
     expect(heard.news[0].lines.map((line: any) => [line.who, line.text])).toEqual([
@@ -108,9 +108,23 @@ describe("walking into a cavern", () => {
     // A ticket with its last letter changed. (Changed to something it isn't already: one time in 64 it ends in "A".)
     const real = tickets.issue("justin");
     const { heard: forger } = await enter("general", { name: "x", ticket: real.slice(0, -1) + (real.endsWith("A") ? "B" : "A") });
-    expect(forger.welcome).toMatchObject({ name: "x", known: false });
+    expect(forger.welcome).toMatchObject({ name: "~x", known: false });
     const { heard: emergent } = await enter("general", { name: "Magent" });
     expect(emergent.welcome!.name).toBe("~Magent");
+  });
+
+  it("never gives a guest a name that could be a second session of somebody signed in", async () => {
+    // Justin, with the game open twice: the second is told apart by a number.
+    const first = await enter("ops", known("justin"));
+    const second = await enter("ops", known("justin"), first.room);
+    expect([first.me().name, second.me().name]).toEqual(["justin", "justin 2"]);
+    // A stranger who types that very name, and one who types the name of whoever isn't here.
+    const stranger = await enter("ops", { name: "justin 2" }, first.room);
+    const another = await enter("ops", { name: "justin 3" }, first.room);
+    expect([stranger.me().name, another.me().name]).toEqual(["~justin 2", "~justin 3"]);
+    expect([stranger.me().known, another.me().known, second.me().known]).toEqual([false, false, true]);
+    // Every name a room has given out says which it is: a guest's starts with "~", and nobody else's does.
+    for (const player of first.room.state.players.values()) expect(player.name.startsWith("~"), player.name).toBe(!player.known);
   });
 
   it("brings each new line of the Mood in as it's said", async () => {
@@ -141,14 +155,14 @@ describe("walking into a cavern", () => {
     expect(Math.hypot(second.me().x - first.me().x, second.me().z - first.me().z)).toBeGreaterThan(0.5);
     // Two guests who typed the same name can still be told apart.
     const third = await enter("ops", { name: "a" }, first.room);
-    expect(third.me().name).toBe("a 2");
+    expect(third.me().name).toBe("~a 2");
   });
 
-  it("tells the map who's where", async () => {
+  it("tells the map who's where, and which of them magenta knows", async () => {
     await enter("ops", { name: "wanderer" });
     await enter(HOLLOW, known("justin"));
     const map = (await colyseus.http.get("/game/atlas")).data;
-    expect(map.here).toEqual({ ops: ["wanderer"], [HOLLOW]: ["justin"] });
+    expect(map.here).toEqual({ ops: [{ name: "~wanderer", known: false }], [HOLLOW]: [{ name: "justin", known: true }] });
     expect(Object.keys(map.atlas.caverns)).toContain(LANTERN);
   });
 });
@@ -207,6 +221,30 @@ describe("the circle", () => {
     expect(justin.me()).toMatchObject({ voice: false, mic: false, speaking: false });
   });
 
+  it("makes a listener of a speaker whose microphone goes off, until they join again", async () => {
+    const justin = await enter("ops", known("justin"));
+    await justin.ask("voice", true);
+    await justin.ask("speaking", true);
+    expect(justin.me()).toMatchObject({ voice: true, mic: true, speaking: true });
+
+    // Their browser says what they say can't be written down any more (the scribe stopped).
+    await justin.ask("voice.listen");
+    expect(justin.me(), "still in the circle, to listen").toMatchObject({ voice: true, mic: false, speaking: false });
+    // Nothing a browser can send takes the microphone back while it stays in.
+    for (const [type, message] of [["speaking", true], ["voice", true], ["voice.listen", false], ["voice.listen", true]] as const) await justin.ask(type, message);
+    expect(justin.me()).toMatchObject({ voice: true, mic: false, speaking: false });
+
+    await justin.ask("voice", false);
+    await justin.ask("voice", true);
+    expect(justin.me(), "joining again starts afresh").toMatchObject({ voice: true, mic: true });
+  });
+
+  it("gives a guest no microphone in a Mood's cavern, whatever their browser asks", async () => {
+    const guest = await enter("ops", { name: "wanderer" });
+    for (const [type, message] of [["voice", true], ["speaking", true], ["voice.listen", false], ["voice", true]] as const) await guest.ask(type, message);
+    expect(guest.me()).toMatchObject({ voice: true, mic: false, speaking: false });
+  });
+
   it("lets anyone speak where there's no record to keep, and at an open house", async () => {
     const inTheHollow = await enter(HOLLOW, { name: "wanderer" });
     await inTheHollow.ask("voice", true);
@@ -247,7 +285,7 @@ describe("the Magic Lantern", () => {
     const { room, ask } = await enter(LANTERN, { name: "wanderer" });
     await ask("show.put", `https://pickipedia.xyz/wiki/Release:${FILM}`);
     await until(() => room.state.show.kind, "nothing went on");
-    expect(room.state.show).toMatchObject({ kind: "release", src: FILM, title: "White Rabbit Intro", audio: false, by: "wanderer", playing: true, position: 0, poster: `https://ipfs.example/ipfs/${FILM}/poster.jpg` });
+    expect(room.state.show).toMatchObject({ kind: "release", src: FILM, title: "White Rabbit Intro", audio: false, by: "~wanderer", playing: true, position: 0, poster: `https://ipfs.example/ipfs/${FILM}/poster.jpg` });
     await ask("show.put", SONG);
     await until(() => room.state.show.src === SONG, "the song never went on");
     expect(room.state.show).toMatchObject({ title: "Shady Grove", audio: true, poster: "" });
@@ -275,7 +313,7 @@ describe("the Magic Lantern", () => {
     expect(justin.room.state.show).toMatchObject({ kind: "hls", src: "https://example.org/live/master.m3u8", title: "a stream from example.org" });
     const guest = await enter(LANTERN, { name: "wanderer" }, justin.room);
     await guest.ask("show.put", "https://youtu.be/dQw4w9WgXcQ?t=90");
-    expect(justin.room.state.show).toMatchObject({ kind: "youtube", src: "dQw4w9WgXcQ", position: 90, by: "wanderer" });
+    expect(justin.room.state.show).toMatchObject({ kind: "youtube", src: "dQw4w9WgXcQ", position: 90, by: "~wanderer" });
   });
 
   it("keeps one clock for the show: pause, play, seek, and rewind when it runs out", async () => {

@@ -15,7 +15,7 @@ function pretend() {
   const magenta: Magenta = {
     moods: vi.fn(async () => {
       asked.moods++;
-      return { moods: [mood("ops", { description: "keeping it up" }), mood("ops.backups"), mood("general")], names: ["justin", "Skyler"] };
+      return [mood("ops", { description: "keeping it up" }), mood("ops.backups"), mood("general")];
     }),
     live: async () => {
       asked.live++;
@@ -49,14 +49,12 @@ function keeperOn(magenta: Magenta) {
 }
 
 describe("the keeper", () => {
-  it("builds the atlas from magenta's Moods, and knows which names are taken", async () => {
+  it("builds the atlas from magenta's Moods, asking once however many arrive together", async () => {
     const { magenta } = pretend();
     const keeper = keeperOn(magenta);
     await Promise.all([keeper.ready(), keeper.ready()]);
     expect(magenta.moods).toHaveBeenCalledTimes(1);
     expect(Object.keys(keeper.atlas.caverns).sort()).toEqual([HOLLOW, LANTERN, "general", "ops", "ops.backups"].sort());
-    expect(keeper.taken.has("skyler")).toBe(true);
-    expect(keeper.taken.has("magent")).toBe(true);
   });
 
   it("gives a traveller the talk so far, and the rest of what's known about the Mood", async () => {

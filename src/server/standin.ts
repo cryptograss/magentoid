@@ -9,14 +9,20 @@ import express from "express";
  * It answers the same addresses in the same shapes as magenta does (the ones
  * server/magenta.ts and client/magenta.ts ask), and keeps the same rules where
  * the game leans on them: you must be signed in to write, a write needs the
- * anti-forgery token, and voice memos are paced at six a minute.
+ * anti-forgery token, voice memos are paced at six a minute, and a memo sent
+ * when voice has spent its day's budget is kept but refused, with its address
+ * in the refusal.
  *
  * Signing in here is a link: /standin/signin/justin. There are no passwords,
  * because there is nothing here worth protecting. It never transcribes
- * anything either: a memo's "transcript" just says how long it was.
+ * anything either: a memo's "transcript" just says that it was heard.
+ *
+ * Two more links are switches for the playtest: /standin/voice/spent and
+ * /standin/voice/back spend voice's budget and give it back, and
+ * /standin/memos lists every recording uploaded.
  *
  * The shapes were copied from magenta's own code and answers on 28 Nov 2026
- * (magenta commit 8fbf37f). If magenta's change, change these to match.
+ * (magenta commits 8fbf37f and 732178a). If magenta's change, change these to match.
  */
 
 interface Turn {
@@ -31,6 +37,8 @@ interface Turn {
 const EMERGENTS = new Set(["magent", "re", "blu"]);
 /** magenta's own pace for voice: memos and read-alouds together (views_auth.VOICE_PER_MINUTE). */
 const VOICE_PER_MINUTE = 6;
+/** What magenta says once voice has spent its day (services/voice.check_budget). */
+export const VOICE_SPENT = "voice has spent its $10.00 for today; it starts again at midnight UTC";
 
 export function standIn() {
   let block = 26_510_000;
@@ -46,8 +54,11 @@ export function standIn() {
   const media = new Map<string, Buffer>();
   const memoTimes = new Map<string, number[]>();
   const events: any[] = [];
-  /** Every memo posted, for tests to look at. */
-  const memos: { who: string; mood: string; seconds: number; bytes: number }[] = [];
+  /** Every recording uploaded, once for each time it was uploaded, for tests to look at. */
+  const memos: { who: string; mood: string; seconds: number; bytes: number; sha: string }[] = [];
+  /** The recordings "Scribe" is writing the words of: those uploaded while voice had budget. */
+  const hearing = new Set<string>();
+  let voiceSpent = false;
 
   function say(slug: string, who: string, text: string): Turn {
     const turn: Turn = { id: randomUUID(), sender: who, is_human: !EMERGENTS.has(who), created_at: new Date().toISOString(), text, block: block++ };
@@ -78,6 +89,11 @@ export function standIn() {
     res.clearCookie("mood_device");
     res.redirect("/");
   });
+  app.get("/standin/voice/:budget", (req, res) => {
+    voiceSpent = req.params.budget === "spent";
+    res.json({ spent: voiceSpent });
+  });
+  app.get("/standin/memos", (_, res) => res.json({ memos }));
 
   app.get("/api/auth/me/", (req, res) => res.json({ name: signedIn(req) }));
   app.get("/api/block/", (_, res) => res.json({ height: block, at: new Date().toISOString(), seconds: 12 }));
@@ -181,8 +197,13 @@ export function standIn() {
     if (body.length < 200) return void res.status(400).json({ error: "not a recording this understands (WebM, Ogg, MP4, MP3 or WAV)" });
     const sha = createHash("sha256").update(body).digest("hex");
     media.set(sha, body);
-    memos.push({ who, mood: slug, seconds: Number(req.query.seconds) || 0, bytes: body.length });
-    res.status(201).json({ url: `/moods/media/${sha}.webm` });
+    memos.push({ who, mood: slug, seconds: Number(req.query.seconds) || 0, bytes: body.length, sha });
+    const url = `/moods/media/${sha}.webm`;
+    // As magenta does once voice has spent its day: the recording is kept, nothing transcribes it, and the
+    // refusal says where it is. (A plain "slow down", above, is the same status with no address.)
+    if (voiceSpent) return void res.status(429).json({ error: VOICE_SPENT, url, sha });
+    hearing.add(sha);
+    res.status(201).json({ url, sha, mime: "audio/webm" });
   });
 
   app.post("/api/moods/:slug/say/", express.json(), (req, res) => {
@@ -193,9 +214,10 @@ export function standIn() {
     if (!slug) return;
     let text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) return void res.status(400).json({ error: "nothing to say" });
-    // The real magenta has Scribe write a memo's words after its link. This one only says a memo was heard.
-    const memo = /🎙 \[voice memo[^\]]*\]\(\/moods\/media\/([0-9a-f]{64})\.[a-z0-9]+\)/.exec(text);
-    if (memo) text = `${text}\n\n(the stand-in heard ${who}, but it can't transcribe)`;
+    // The real magenta has Scribe write a memo's words after its link, if it's a memo Scribe is hearing; one
+    // it never heard is posted as written. This one only says a memo was heard.
+    const memo = /🎙 \[(?:voice memo|audio)[^\]]*\]\(\/moods\/media\/([0-9a-f]{64})\.[a-z0-9]+\)/.exec(text);
+    if (memo && hearing.has(memo[1])) text = `${text}\n\n(the stand-in heard ${who}, but it can't transcribe)`;
     res.status(201).json({ id: say(slug, who, text).id });
   });
 
@@ -211,6 +233,10 @@ export function standIn() {
     memos,
     events,
     say,
+    /** Spend voice's budget for the day, or give it back. */
+    setVoiceSpent(spent: boolean) {
+      voiceSpent = spent;
+    },
     /** Set which emergents are at work in a Mood. */
     setBusy(slug: string, working: { emergent: string; doing: string }[]) {
       busy.set(slug, working);

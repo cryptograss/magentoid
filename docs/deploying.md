@@ -108,7 +108,13 @@ was said would make it a tenth the size.
 
 And from each browser, straight to magenta, only when that person is signed in and does something:
 `/api/moods/<slug>/say/` when they write, `/api/moods/<slug>/memo/` then `/say/` for each thing they say aloud
-on the record. Memos are held to five a minute, under magenta's own limit of six.
+on the record. Memos are held to five a minute for the whole browser, whichever circles it's been in, under
+magenta's own limit of six.
+
+Each recording is uploaded once. When magenta refuses, the browser asks again only where asking again can
+help: every ten seconds after "slow down", and every five to thirty seconds while magenta isn't answering.
+Signed out, refused outright, or told the memo is stored but won't be transcribed, it doesn't ask again
+([how-its-built.md](how-its-built.md), "When magenta says no").
 
 ## Calls
 

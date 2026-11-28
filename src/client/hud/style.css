@@ -115,6 +115,7 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; back
 #map .here td:first-child::before { content: "➤ "; color: var(--magenta); }
 #map .warm { display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; margin-right: 0.5em; background: var(--fire); }
 #map .who, #map .when { color: var(--quiet); font-size: 0.88em; }
+#map .who .guest { opacity: 0.6; }
 .programme { max-height: 44vh; overflow-y: auto; border: 1px solid var(--edge); border-radius: 4px; margin-top: 0.5em; }
 .programme button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid rgba(58, 47, 85, 0.5); border-radius: 0; background: none; }
 

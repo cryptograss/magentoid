@@ -73,13 +73,12 @@ describe("asking a magenta", () => {
   });
   afterAll(() => close());
 
-  it("reads the Moods, the people, and what's live", async () => {
+  it("reads the Moods, and what's live", async () => {
     magenta.say("ops", "justin", "is it up?");
     magenta.setBusy("ops", [{ emergent: "re", doing: "reading a log" }]);
-    const { moods, names } = await ask.moods();
+    const moods = await ask.moods();
     expect(moods.find((mood) => mood.slug === "ops.backups")?.threadOf).toBe("ops");
     expect(moods.find((mood) => mood.slug === "blogish")?.archived).toBe(true);
-    expect(names).toContain("skyler");
     const live = await ask.live();
     expect(live.ops.busy).toEqual([{ emergent: "re", doing: "reading a log" }]);
     expect(live.ops.said).toBeTruthy();

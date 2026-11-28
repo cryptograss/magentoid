@@ -92,6 +92,14 @@ export class CavernRoom extends Room<{ state: CavernState }> {
     this.on("speaking", (player, on) => {
       player.speaking = on === true && player.voice && player.mic;
     });
+    // "I've no microphone now": the browser wouldn't give one, or (in a Mood's cavern) what they say can't be
+    // written down any more (client/voice/call.ts). From here they only listen, and every other browser stops
+    // playing what theirs sends. A browser can only say this of itself, and can't unsay it: a microphone comes
+    // back by leaving the circle and joining again.
+    this.on("voice.listen", (player) => {
+      player.mic = false;
+      player.speaking = false;
+    });
     this.on("rtc", (player, note, client) => this.passAlong(client, player, note));
 
     // The Magic Lantern's screen. Anyone in the room may work it, as anyone may work a jukebox.
@@ -125,7 +133,7 @@ export class CavernRoom extends Room<{ state: CavernState }> {
     const signedIn = this.house.tickets.read(options?.ticket);
     const player = new Player();
     player.known = signedIn !== null;
-    player.name = this.unusedName(signedIn ?? guestName(options?.name, this.house.keeper.taken));
+    player.name = this.unusedName(signedIn ?? guestName(options?.name));
 
     // In by the tunnel they walked down. Others may be standing there, so step aside until there's room.
     const from = typeof options?.from === "string" ? options.from : null;
@@ -191,6 +199,10 @@ export class CavernRoom extends Room<{ state: CavernState }> {
    * Who may speak in the circle. In a Mood's cavern, only somebody whose words
    * can be written down under their own name: a record with holes in it, where
    * a guest spoke and nobody can read what they said, is worse than none.
+   *
+   * The room can only say so (`mic`, in the state). The sound never passes
+   * through here, so it's every listener's browser that keeps the rule, by
+   * playing nobody the room hasn't given a microphone (client/voice/call.ts).
    */
   private maySpeak(player: Player): boolean {
     return this.house.openHouse || player.known || this.cavern.mood === null;
@@ -294,15 +306,15 @@ export class CavernRoom extends Room<{ state: CavernState }> {
     putOn(this.state.show, { kind: "screen", src: client.sessionId, title: `${player.name}'s screen`, poster: "", page: "", audio: false, by: player.name }, 0, Date.now());
   }
 
-  /** Two guests may type the same name; the second becomes "name 2". (Somebody signed in twice is "justin" and "justin 2".) */
+  /** Two guests may type the same name; the second becomes "~name 2". (Somebody signed in twice is "justin" and "justin 2".) */
   private unusedName(wanted: string): string {
     const used = new Set([...this.state.players.values()].map((player) => player.name));
     if (!used.has(wanted)) return wanted;
     for (let n = 2; ; n++) if (!used.has(`${wanted} ${n}`)) return `${wanted} ${n}`;
   }
 
-  /** The map shows who's in each cavern. It reads that from here (main.ts). */
+  /** The map shows who's in each cavern, and which of them magenta knows. It reads that from here (main.ts). */
   private tellTheMap() {
-    void this.setMetadata({ cavern: this.cavern.id, names: [...this.state.players.values()].map((player) => player.name) });
+    void this.setMetadata({ cavern: this.cavern.id, here: [...this.state.players.values()].map((player) => ({ name: player.name, known: player.known })) });
   }
 }

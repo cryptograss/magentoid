@@ -33,16 +33,24 @@ watch something together.
 
 ## The record
 
-A Mood is public, and so is what's said aloud in its cavern. The rules, which the server keeps
-(`src/server/CavernRoom.ts`) and the game says to you before you first join a circle:
+A Mood is public, and so is what's said aloud in its cavern. The rules, which the room lays down
+(`src/server/CavernRoom.ts`), every browser keeps (`src/client/voice/`), and the game says to you before you
+first join a circle:
 
 - **Signed in to magenta, in a Mood's cavern: you're on the record.** Your own browser records your own
   microphone, cuts it into one memo for each thing you say, and posts each to the Mood as you, exactly as the
   microphone button on magenta's page does. magenta keeps the recording and writes out the words. A red dot
   stays on the screen for as long as it's so.
-- **Not signed in: you can listen there, not speak.** A record with holes in it is worse than none.
+- **Not signed in: you can listen there, not speak.** A record with holes in it is worse than none. A guest's
+  name always starts with "~", so nobody takes a guest for somebody magenta knows. And everyone's browser
+  plays only those the room has given a microphone, so a guest isn't heard even if their browser sends sound.
 - **The Hollow and the Magic Lantern keep no record.** Anyone may speak there, and nothing is kept.
 - **Muted, nothing is sent and nothing is recorded.** Leave the circle or the cavern and it stops.
+- **If magenta stops taking what you say, your microphone goes off**, for everyone, until you join again.
+  Where it can, the Mood gets a line saying that something was said and not written down. A memo magenta keeps
+  but can't transcribe (its voice budget for the day is spent) is posted as a recording, without words.
+- **A name said aloud counts as one typed.** Signed in to magenta with your SSH key, "Magent, …" wakes magent
+  to answer. Signed in through PickiPedia, it wakes nobody.
 
 "Join the circle of every cavern I walk into" is an option, off until you turn it on.
 

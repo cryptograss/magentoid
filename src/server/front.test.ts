@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
 import { gateway } from "./gateway";
-import { standIn } from "./standin";
+import { VOICE_SPENT, standIn } from "./standin";
 
 /**
  * The stand-in magenta has to keep magenta's rules about writing, or a test
@@ -72,5 +72,32 @@ describe("the stand-in magenta, through the gateway", () => {
     expect(seventh.status).toBe(429);
     expect(await seventh.json()).toEqual({ error: "slow down" });
     expect((await memo(Buffer.alloc(10))).status).toBe(429); // still paced, before it's even looked at
+  });
+
+  it("keeps a memo sent when voice has spent its day, says where in its refusal, and posts its link as written", async () => {
+    const skyler = { Cookie: "mood_device=standin-skyler; csrftoken=abc123", "X-CSRFToken": "abc123" };
+    const memo = (bytes: Buffer) => fetch(`${at}/api/moods/general/memo/?seconds=3.5`, { method: "POST", headers: { ...skyler, "Content-Type": "audio/webm" }, body: new Uint8Array(bytes) });
+    const say = (text: string) => fetch(`${at}/api/moods/general/say/`, { method: "POST", headers: { ...skyler, "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const last = async () => ((await (await fetch(`${at}/api/moods/general/turns/`)).json()) as { turns: { text: string }[] }).turns.at(-1)!.text;
+
+    expect(await (await fetch(`${at}/standin/voice/spent`)).json()).toEqual({ spent: true });
+    const refused = await memo(Buffer.alloc(900, 42));
+    expect(refused.status).toBe(429);
+    const body = (await refused.json()) as { error: string; url: string; sha: string };
+    expect(body).toEqual({ error: VOICE_SPENT, url: `/moods/media/${body.sha}.webm`, sha: body.sha });
+    expect((await fetch(`${at}${body.url}`)).status, "refused, but kept").toBe(200);
+
+    const text = `🎙 [voice memo · 0:04 · in the circle](${body.url})\n\n(not transcribed: ${VOICE_SPENT})`;
+    expect((await say(text)).status).toBe(201);
+    expect(await last(), "nothing heard it, so nothing is added").toBe(text);
+
+    // With the budget back, a memo is heard again, and an upload is counted each time it's made.
+    await fetch(`${at}/standin/voice/back`);
+    const heard = (await (await memo(Buffer.alloc(900, 43))).json()) as { url: string };
+    await memo(Buffer.alloc(900, 43));
+    await say(`🎙 [voice memo · 0:04 · in the circle](${heard.url})`);
+    expect(await last()).toMatch(/\(the stand-in heard skyler/);
+    const { memos } = (await (await fetch(`${at}/standin/memos`)).json()) as { memos: { who: string; sha: string }[] };
+    expect(memos.filter((kept) => kept.who === "skyler").map((kept) => kept.sha === body.sha)).toEqual([true, false, false]);
   });
 });

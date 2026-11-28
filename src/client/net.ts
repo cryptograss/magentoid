@@ -19,6 +19,7 @@ export class Link {
 
   private readonly client: Client;
   private listeners = new Map<string, (message: any) => void>();
+  private watchers: (() => void)[] = [];
   /** How far the server's clock is ahead of this browser's, in milliseconds. */
   private ahead = 0;
   private quickest = Infinity;
@@ -36,6 +37,16 @@ export class Link {
   on(type: string, listener: (message: any) => void) {
     this.listeners.set(type, listener);
     this.room?.onMessage(type, listener);
+  }
+
+  /**
+   * Be told whenever what the room says has changed (somebody moved, joined
+   * the circle, lost their microphone), in this cavern and every one after it.
+   * It's told as the change arrives, not when the next picture is drawn: a
+   * browser draws nothing while its tab is hidden, and a call goes on.
+   */
+  onChange(watcher: () => void) {
+    this.watchers.push(watcher);
   }
 
   send(type: string, message?: unknown) {
@@ -58,6 +69,9 @@ export class Link {
 
     const room = await this.client.joinOrCreate("cavern", { cavern, ...who });
     for (const [type, listener] of this.listeners) room.onMessage(type, listener);
+    room.onStateChange(() => {
+      for (const watcher of this.watchers) watcher();
+    });
     const welcomed = new Promise<Welcome>((resolve) => room.onMessage("welcome", resolve));
     room.onMessage("time", (answer: { asked: number; now: number }) => this.setClock(answer));
     room.onLeave(() => {

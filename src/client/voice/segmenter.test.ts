@@ -77,6 +77,21 @@ describe("cutting what's said into memos", () => {
     expect(first.now + kept[0].at).toBeLessThan(63_000);
   });
 
+  it("keeps to the pace from one circle to the next: a new segmenter with the same tally still holds the sixth", () => {
+    const tally: number[] = [];
+    const five = Array.from({ length: 5 }, () => [[1000, true], [1500, false]] as [number, boolean][]).flat();
+    const first = play(new Segmenter(0, PACE, tally), five);
+    expect(first.cuts.filter((c) => c.cut === "keep")).toHaveLength(PACE.perMinute);
+
+    // Out of that circle and into the next cavern's: a new scribe and a new segmenter, in the same browser.
+    const sixth: [number, boolean][] = [[1000, true], [3000, false]];
+    const next = play(new Segmenter(first.now, PACE, tally), sixth, first.now);
+    expect(next.cuts.filter((c) => c.cut === "keep"), "the sixth waits, as it would have in the first circle").toHaveLength(0);
+    // One that knew nothing of the first five would send it straight off, and magenta would say "slow down".
+    const forgetful = play(new Segmenter(first.now), sixth, first.now);
+    expect(forgetful.cuts.filter((c) => c.cut === "keep")).toHaveLength(1);
+  });
+
   it("never lets one memo grow past a minute and a half, pace or no pace", () => {
     const segmenter = new Segmenter(0);
     const first = play(segmenter, Array.from({ length: 5 }, () => [[1000, true], [1500, false]] as [number, boolean][]).flat());

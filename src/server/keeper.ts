@@ -1,5 +1,4 @@
 import { HOLLOW, buildAtlas, type Atlas, type MoodSummary } from "../world/atlas";
-import { EMERGENTS } from "../world/people";
 import type { Happening, Line, LiveMood, Magenta, Seen, Todo } from "./magenta";
 
 /**
@@ -69,8 +68,6 @@ const QUIET: LiveMood = { said: null, busy: [], typing: [], recording: [] };
 export class Keeper {
   atlas: Atlas = buildAtlas([]);
   moods = new Map<string, MoodSummary>();
-  /** Every name that belongs to somebody, in lower case: what a guest can't call themself. */
-  taken = new Set<string>(Object.keys(EMERGENTS));
   live: Record<string, LiveMood> = {};
   block: number | null = null;
 
@@ -271,11 +268,10 @@ export class Keeper {
   }
 
   private async readAtlas(now = Date.now()) {
-    const { moods, names } = await this.magenta.moods();
+    const moods = await this.magenta.moods();
     this.atlasAt = now;
     this.moods = new Map(moods.map((mood) => [mood.slug, mood]));
     this.atlas = buildAtlas(moods);
-    this.taken = new Set([...Object.keys(EMERGENTS), ...names.map((name) => name.toLowerCase())]);
   }
 
   private changed(key: string, value: unknown): boolean {
