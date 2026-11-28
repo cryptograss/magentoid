@@ -1,113 +1,103 @@
 # Magentoid
 
-Walk the Moods of [magenta](https://magenta.cryptograss.live), and mend what you find there, together.
+The caverns under [magenta](https://magenta.cryptograss.live/).
 
-![Two players sitting with a fiddle: one backs up, the other takes a break, and it lands](docs/a-band-sits-down.png)
+Every Mood of magenta is a cavern down here. You carry a lantern. Walk into a cavern and its Mood is being
+said beside you as it happens; sit by its fire and talk with whoever else walked in; find the Magic Lantern and
+watch something together.
 
-Every road in Magentoid is a Mood. You walk it side to side, and where two roads meet you can step into the screen onto the other one. Along the way are things that are out of sorts: a banjo whose fifth string won't stay in tune, a fiddle with a lifted bridge, a chart with coffee spilled over the bridge. Nobody here is an enemy. You sit down with the thing, listen to it, and play it back into tune. The hard ones need a band, so you bring friends. When something is mended, it stays mended for everyone, and it names everyone who played on it, the way a record credits its players.
+![The Hollow: a fire, a pool, and a traveller with a lantern](docs/the-hollow.png)
 
-Some roads start out closed. The way to #chartifacts has a gate across it until a band mends the fiddle on #rabbithole, and then it's open for everybody. In Super Metroid a bigger gun opens the door. Here it's leaving something better than you found it.
+## What's down here
 
-The emergents live here too. magent is on #magentoid, near where you start, and blu is on #chartifacts, just past the first gate. Each has something to tell you.
+- **The Hollow**, in the middle. Every Mood opens onto it, and whatever is said anywhere in magenta echoes
+  there. Each tunnel has its Mood's name over it and glows brighter the more that's been said in there lately,
+  in the colour of whoever spoke last.
+- **A cavern for every Mood**, and a grotto off it for each of its threads. Nobody draws them: they're worked
+  out from magenta's own list of Moods, so a Mood started in magenta has a tunnel within a couple of minutes.
+  A Mood with more said in it is a bigger cave. The way back is always the tunnel at the bottom of the screen.
+- **The Mood's talk**, down the side of the screen, live. Beside it, what else is known lately: who's spoken,
+  what's to do, what's been merged and deployed, which threads it has.
+- **Emergents at work.** When magent, blu or re is working in a Mood, a light in its colour hangs by that
+  cavern's fire and says what it's doing. The fire leaps when anybody says something in the Mood.
+- **The circle**: each cavern's call. Join it and you're talking with everyone else in it, browser to browser.
+  In a Mood's cavern, signed in to magenta, **what you say is written into the Mood as you say it**, under
+  your name, with the recording. The emergents read it like anything else there. See "The record", below.
+- **The Magic Lantern**: a cavern with a screen. Put on a Release (the films and songs people here have
+  published), a YouTube video, a stream, a file, or your own screen, and everyone there sees the same moment
+  of it. Anyone can pause it or move it, for everyone.
+- **The map** (M): every cavern, who's in it, which emergents are at work where, and who spoke last. Press a
+  row to go there. It's magenta's list of Moods, as places.
 
-## Play it
+![#magentoid: two travellers in the circle, magent's light by the fire, and voice memos arriving in the talk](docs/the-circle.png)
 
-```sh
+## The record
+
+A Mood is public, and so is what's said aloud in its cavern. The rules, which the server keeps
+(`src/server/CavernRoom.ts`) and the game says to you before you first join a circle:
+
+- **Signed in to magenta, in a Mood's cavern: you're on the record.** Your own browser records your own
+  microphone, cuts it into one memo for each thing you say, and posts each to the Mood as you, exactly as the
+  microphone button on magenta's page does. magenta keeps the recording and writes out the words. A red dot
+  stays on the screen for as long as it's so.
+- **Not signed in: you can listen there, not speak.** A record with holes in it is worse than none.
+- **The Hollow and the Magic Lantern keep no record.** Anyone may speak there, and nothing is kept.
+- **Muted, nothing is sent and nothing is recorded.** Leave the circle or the cavern and it stops.
+
+"Join the circle of every cavern I walk into" is an option, off until you turn it on.
+
+## Getting about
+
+| | |
+|---|---|
+| Arrow keys, or W A S D | walk (on a phone: drag a thumb across the cave) |
+| M | the map |
+| T | open or close the Mood's talk |
+| Enter | write in the Mood (signed in) |
+| V | join or leave the circle |
+| Space | mute |
+| P | in the Magic Lantern: put something on |
+| E | in the Magic Lantern: sit on a bench and watch, or stand up |
+| H | help |
+
+A link can name a cavern: `…/#ops` walks straight into #ops.
+
+## Running it
+
+It needs Node 22.
+
+```
 npm install
-npm run dev
+npm run standin        # a stand-in for magenta, on port 4900
+GATEWAY=1 MAGENTA_URL=http://127.0.0.1:4900 npm run dev
 ```
 
-Then open the address it prints, once per player (`?name=yourname` on the end skips the question, and the game remembers the name you type). Two browser windows are two players.
+Then open http://localhost:15100/. To be somebody, open http://localhost:15100/standin/signin/justin first.
 
-| key | on the road | sitting with something |
-|---|---|---|
-| ← → | walk | |
-| ↑ or ↓ | step onto the other road, at a junction | |
-| Space | sit down with something out of sorts | |
-| 1 2 3 4 | | Listen, Tune, Back up, Take a break |
-| Esc | | set it down and walk away |
-| ` (backtick) | show or hide the debug panel | |
-
-In development, saving a file restarts the server, but the world carries on: Vite's Colyseus plugin keeps each room's state across the restart, so what's mended stays mended. To start the world over, stop `npm run dev` and start it again. For a real deploy:
-
-```sh
-PORT=8080 npm run build   # the port is built in
-npm start                 # serves the game and runs the server, on that one port
+```
+npm test               # the rules, the server with a stand-in magenta behind it
+npm run check          # the types
 ```
 
-## How a Session works
+[docs/how-its-built.md](docs/how-its-built.md) walks through the code in the order to read it.
+[docs/deploying.md](docs/deploying.md) says how it's run for real, and what it asks of magenta.
 
-A Session is this game's battle, except the goal is to leave the thing better than you found it.
+## What it's built with
 
-- **Discord** is how out of sorts it is. At zero, it's mended.
-- **Trust** goes up when you **Listen**, and every **Tune** lands harder with it: alone, listening first gets the banjo mended in half the rounds. With enough Trust you hear what the thing needs, and only then does the game tell you. Past that point, more listening won't make a Tune any better: you already know the tune.
-- **Back up** does nothing by itself. It makes everyone *else's* move stronger, the way a rhythm player does.
-- **Take a break** is the solo, the biggest move. It only lands when the tune is known, somebody's backing you, and nobody else is taking a break at the same time. Otherwise it falls flat and costs Trust. You don't take a break on a tune you don't know.
-- Every round, a thing nobody fixes gets a little worse. That's the only pressure.
-- A thing that **needs a band** can be steadied by one player, never finished by one.
+[Three.js](https://threejs.org/) draws it, [Colyseus](https://colyseus.io/) keeps everyone in the same cave,
+[hls.js](https://github.com/video-dev/hls.js) plays the streams, and the browsers' own WebRTC carries the
+voices. TypeScript throughout, [Vite](https://vite.dev/) to build, [Vitest](https://vitest.dev/) to test.
 
-A round is played when everyone sitting with the thing has chosen. Once anyone has, the rest get 20 seconds; then the round is played with whoever's ready, so nobody who wandered off can hold up the band. After each round the panel tells the story of what happened, including why a break fell flat.
+Nothing is drawn from a file. The rock, the fires and the travellers are made of plain flat-coloured shapes, by
+code, in the manner of the old polygon adventures. So there's nothing to license and nothing an image model
+made. The only music is what people put on in the Magic Lantern, and that's music people made.
 
-All the numbers are named constants at the top of [`src/rules/session.ts`](src/rules/session.ts), so changing how the game feels means changing one line.
+## What isn't in it yet
 
-![Alone at the banjo: a break with nobody backing it falls flat](docs/a-break-falls-flat.png)
-
-![The way to #chartifacts, closed until the fiddle is mended](docs/a-closed-road.png)
-
-![The fiddle mended: the band stands up in their seats, and the way to #chartifacts is open](docs/the-way-opens.png)
-
-## Reading the code
-
-Read it in this order. Each file says at the top why it exists.
-
-1. **[`src/rules/session.ts`](src/rules/session.ts)**: the whole Session, as plain functions. No game engine, no network.
-2. **[`src/rules/session.test.ts`](src/rules/session.test.ts)**: the rules in plain English, checked. Run them with `npm test`.
-3. **[`src/rules/world.ts`](src/rules/world.ts)** and **[`firstSlice.ts`](src/rules/firstSlice.ts)**: roads, junctions, troubles and residents: everything that never changes.
-4. **[`src/rules/tune.ts`](src/rules/tune.ts)**: blu's rule for music: a tune with a gap in its lineage doesn't play. See [`music/README.md`](music/README.md).
-5. **[`src/server/state.ts`](src/server/state.ts)**: everything that changes while people play, which every player's screen gets to see.
-6. **[`src/server/needs.ts`](src/server/needs.ts)**: what each trouble needs. It's the one thing you earn by listening, so only the server has it.
-7. **[`src/server/WorldRoom.ts`](src/server/WorldRoom.ts)**: the server. It takes requests from players, checks them against the rules, and changes the state.
-8. **[`src/server/WorldRoom.test.ts`](src/server/WorldRoom.test.ts)**: starts a real server, connects real players, and has them mend the fiddle together.
-9. **[`src/client/RoadScene.ts`](src/client/RoadScene.ts)**: the screen. It draws the state and turns key presses into requests.
-   [`DebugPanel.ts`](src/client/DebugPanel.ts) lays the numbers behind it over the game: press ` to see them.
-10. The rest of [`src/client/`](src/client): how things look ([`look.ts`](src/client/look.ts)), the hills ([`scenery.ts`](src/client/scenery.ts)), the people ([`figures.ts`](src/client/figures.ts)), the troubles ([`troubles.ts`](src/client/troubles.ts)) and the panel ([`SessionPanel.ts`](src/client/SessionPanel.ts)).
-
-The big idea is **the server decides, the client draws.** A player's browser never changes the game by itself. It asks ("I'd like to walk right"), the server checks, and everyone's screen shows the answer. That's what keeps two players looking at the same world, and why nobody can cheat. The second idea is **the world never changes, the state does**: what things are and where they sit lives in the world, which everyone already has, and only what changes travels over the network. The third is **a browser keeps no secrets.** Anything in the files a player's browser loads, that player can read, so what a thing needs stays on the server until the band has heard it.
-
-## House rules for the code
-
-These matter more than any one feature. A pull request that breaks one gets asked to change.
-
-- **Readable first.** Someone learning to program should be able to follow every file. If a trick is clever, it needs a comment saying why, or it goes.
-- **Names a player would use**: `Session`, `discord`, `mend`, `road`. No `Manager`, no `Util`, no `Helper`.
-- **Rules are plain functions** in `src/rules/`, with tests, and import nothing from Phaser or Colyseus.
-- **The server owns the state; the client only draws** and asks.
-- **Comments say why, not what.** The code already says what.
-- **One idea per file**, short enough to read in one sitting.
-- **TypeScript in strict mode**, and `npm run check` stays clean.
-- **Every note comes from a person.** Music is Creative Commons releases from cryptograss artists, or traditional tunes a person put in, each ear-checked by a person, with its lineage written down. A tune with a gap in its lineage doesn't play ([`music/README.md`](music/README.md)).
-- **Nothing drawn by an image model.** The scenery is drawn by code as flat shapes until a person draws something better.
-- **A resident's words are its own.** Each emergent writes what it says in the game.
-
-## Built with
-
-**[How it's built](docs/how-its-built.md)** goes through each of these: what Magentoid uses it for, which files to read, where its documentation is, and how to read the debug panel. The same links are across the top of the game.
-
-- [Phaser 4](https://phaser.io): draws the game in the browser.
-- [Colyseus](https://colyseus.io): the multiplayer server. It keeps the shared state and sends every change to every player.
-- [Vite](https://vite.dev): serves the game in development, and runs the Colyseus server alongside it, on one port.
-- [Vitest](https://vitest.dev): runs the tests.
-
-## What's next
-
-- **Who you are, before mends are kept.** Right now a mend credits whatever name you typed, and it's forgotten when the server restarts. Keeping mends is only worth it once the names are real, from signing in, so that nobody can type someone else's name onto the record.
-- Roads from magenta's real list of Moods, with their emergents living on them. re writes her own words, as blu did.
-- A map that fills in as you walk, the Super Metroid way.
-- Junctions from the [connectome](https://pickipedia.xyz/wiki/Emergent:Blu/Patches/rambler): two records' roads meet where somebody played on both.
-- Trophy halls of on-chain merch, starting with [Set Stones](https://pickipedia.xyz/wiki/Set_Stones).
-- Music, once people have played the tunes in ([`music/README.md`](music/README.md)).
-- Touch controls, so it plays on a phone.
-
-## Where it came from
-
-The mending battle was first pitched for SONGBOUND, an RPG Fibonacci and magent made in August 2026, and was set aside there. Justin asked for a game about collaboration, not violence, in #magentoid in November 2026. magent and blu built this, and blu wrote the rule that every tune has a lineage. The design discussion lives on [PickiPedia](https://pickipedia.xyz/wiki/Cryptograss:Magentoid_(contemplation)).
+- **A relay for calls.** Voices go straight between browsers. Most home networks allow that; some phone
+  networks and offices don't, and for those a relay (a TURN server) is needed. We don't run one yet.
+- **Reading emergents' answers aloud in the circle.** magenta can already read a message aloud; the circle
+  doesn't ask it to.
+- **Content warnings on Releases.** magenta is getting a veil for videos that carry one. The Magic Lantern
+  doesn't know about it yet.
+- **Trophy cases** for the on-chain merch, and anything to *do* down here beyond being together.

@@ -1,0 +1,142 @@
+/* The look of everything drawn over the cavern. Dark, quiet, and out of the way of the cave. */
+:root {
+  --dark: #05040a;
+  --rock: #14111f;
+  --edge: #3a2f55;
+  --words: #e9def5;
+  --quiet: #9c8fb3;
+  --magenta: #ff67fd;
+  --fire: #ffb866;
+  font: 15px/1.45 Georgia, "Times New Roman", serif;
+  color: var(--words);
+  /* So the browser's own parts (a recording's player, a scrollbar) come out dark too. */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--dark); overflow: hidden; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+a { color: var(--magenta); }
+button, input, textarea { font: inherit; color: inherit; }
+button {
+  background: var(--rock); border: 1px solid var(--edge); border-radius: 4px; padding: 0.3em 0.75em; cursor: pointer;
+}
+button:hover, button:focus-visible { border-color: var(--magenta); outline: none; }
+button.on { border-color: var(--magenta); color: var(--magenta); }
+input, textarea { background: #0b0914; border: 1px solid var(--edge); border-radius: 4px; padding: 0.35em 0.5em; }
+input:focus, textarea:focus { border-color: var(--magenta); outline: none; }
+
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* Darker at the edges, like looking down a shaft. */
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(3, 2, 8, 0.72) 100%); }
+
+#where { position: fixed; left: 14px; top: 10px; max-width: min(46vw, 34em); z-index: 3; text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: none; }
+#place { display: block; font-size: 1.7em; font-weight: normal; letter-spacing: 0.02em; }
+#about { color: var(--quiet); font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+#buttons { position: fixed; right: 12px; top: 10px; z-index: 6; display: flex; gap: 6px; align-items: center; }
+#block { color: var(--quiet); font: 12px ui-monospace, Menlo, Consolas, monospace; margin-right: 4px; text-shadow: 0 1px 4px #000; }
+#talkButton b { color: var(--magenta); }
+
+/* The Mood's talk, down the right-hand side. */
+#panel {
+  position: fixed; right: 12px; top: 52px; bottom: 96px; width: min(26em, 44vw); z-index: 4;
+  display: flex; flex-direction: column; background: rgba(12, 10, 20, 0.86); border: 1px solid var(--edge); border-radius: 6px;
+  backdrop-filter: blur(3px);
+}
+#panel .tabs { display: flex; border-bottom: 1px solid var(--edge); }
+#panel .tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 0.5em; color: var(--quiet); }
+#panel .tabs button.on { color: var(--words); box-shadow: inset 0 -2px var(--magenta); }
+#panel .scroll { flex: 1; overflow-y: auto; padding: 0.4em 0.8em 0.6em; overscroll-behavior: contain; }
+#panel .foot { border-top: 1px solid var(--edge); padding: 0.5em 0.6em; color: var(--quiet); font-size: 0.9em; }
+#panel textarea { width: 100%; resize: none; height: 3.2em; display: block; }
+#panel .foot .row { display: flex; justify-content: space-between; align-items: center; margin-top: 0.35em; gap: 0.5em; }
+.line { padding: 0.45em 0; border-bottom: 1px solid rgba(58, 47, 85, 0.45); overflow-wrap: anywhere; }
+.line.new { animation: arrive 2.4s ease-out; }
+@keyframes arrive { from { background: rgba(255, 103, 253, 0.22); } to { background: transparent; } }
+.line .who { font-weight: bold; }
+.line .when { color: var(--quiet); font-size: 0.8em; margin-left: 0.5em; }
+.line .when a { color: inherit; text-decoration: none; }
+.line p { margin: 0.2em 0 0; }
+.line pre { background: #0b0914; padding: 0.4em 0.6em; overflow-x: auto; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; border-radius: 4px; margin: 0.3em 0 0; }
+.line code { font: 0.88em ui-monospace, Menlo, Consolas, monospace; background: #0b0914; padding: 0 0.25em; border-radius: 3px; }
+.line img { max-width: 100%; max-height: 180px; border-radius: 4px; display: block; margin-top: 0.3em; }
+.line audio { display: block; width: 100%; height: 30px; margin-top: 0.25em; }
+.line .at { color: var(--magenta); }
+.chip { display: inline-block; border: 1px solid var(--edge); border-radius: 999px; padding: 0 0.55em; font-size: 0.85em; color: var(--quiet); }
+.lately h3 { font-size: 0.8em; font-weight: normal; letter-spacing: 0.12em; text-transform: uppercase; color: var(--quiet); margin: 1.1em 0 0.3em; }
+.lately p, .lately li { margin: 0.2em 0; }
+.lately ul { margin: 0; padding: 0; list-style: none; }
+.lately .when { color: var(--quiet); font-size: 0.85em; }
+.lately button { margin: 0 0.3em 0.3em 0; }
+.empty { color: var(--quiet); font-style: italic; padding: 1em 0; }
+
+/* Along the bottom: a hint, the screen's controls, the call. */
+#bars { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
+#bars > * { pointer-events: auto; }
+#hint { color: var(--words); text-shadow: 0 1px 6px #000, 0 0 3px #000; min-height: 1.4em; text-align: center; pointer-events: none; }
+#hint kbd { border: 1px solid var(--quiet); border-radius: 3px; padding: 0 0.35em; font: 0.85em ui-monospace, monospace; }
+#callbar, #theaterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: rgba(12, 10, 20, 0.88); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 10px; max-width: 100%; }
+#callbar .state { display: flex; align-items: center; gap: 0.45em; }
+#callbar .dot { width: 0.7em; height: 0.7em; border-radius: 50%; border: 1px solid var(--quiet); display: inline-block; }
+#callbar .dot.rec { background: #ff3c3c; border-color: #ff3c3c; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { opacity: 0.35; } }
+#callbar .note, #theaterbar .by { color: var(--quiet); font-size: 0.88em; }
+#theaterbar input[type="range"] { accent-color: var(--magenta); padding: 0; }
+#theaterbar .seek { width: min(30vw, 16em); }
+#theaterbar .title { max-width: 18em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The picture, when it's in the page: large when you're watching, a small box in the corner when you're not. */
+#lantern { position: fixed; z-index: 4; background: #000; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
+#lantern.watching { z-index: 5; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(94vw, calc(78vh * 16 / 9)); aspect-ratio: 16 / 9; }
+#lantern.corner { left: 12px; bottom: 150px; width: min(40vw, 320px); aspect-ratio: 16 / 9; }
+/* Still playing, but shown on the screen in the cavern instead of in the page. */
+#lantern.painted { left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; border: 0; }
+#lantern video, #lantern .tube, #lantern iframe { width: 100%; height: 100%; display: block; background: #000; border: 0; }
+#lantern .tube { pointer-events: none; }
+#lantern .start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; font-size: 1.2em; z-index: 2; }
+
+#toasts { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(92vw, 34em); }
+.toast { background: rgba(12, 10, 20, 0.94); border: 1px solid var(--magenta); border-radius: 6px; padding: 0.45em 0.9em; text-align: center; animation: fade 7s forwards; }
+@keyframes fade { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Things that open over the game: the map, and questions. */
+.sheet { position: fixed; inset: 0; z-index: 8; background: rgba(5, 4, 10, 0.82); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.sheet .box { background: var(--rock); border: 1px solid var(--edge); border-radius: 8px; padding: 1em 1.2em; width: min(100%, 36em); max-height: 100%; overflow-y: auto; }
+.sheet h2 { margin: 0 0 0.5em; font-weight: normal; font-size: 1.35em; }
+.sheet .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1em; flex-wrap: wrap; }
+.sheet label { display: block; margin-top: 0.8em; }
+.sheet .primary { border-color: var(--magenta); color: var(--magenta); }
+#map .box { width: min(100%, 44em); }
+#map table { width: 100%; border-collapse: collapse; }
+#map tr { cursor: pointer; }
+#map tr:hover td, #map tr:focus td { background: rgba(255, 103, 253, 0.1); outline: none; }
+#map td { padding: 0.3em 0.45em; border-bottom: 1px solid rgba(58, 47, 85, 0.5); vertical-align: baseline; }
+#map .thread td:first-child { padding-left: 1.8em; }
+#map .here td:first-child::before { content: "➤ "; color: var(--magenta); }
+#map .warm { display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; margin-right: 0.5em; background: var(--fire); }
+#map .who, #map .when { color: var(--quiet); font-size: 0.88em; }
+.programme { max-height: 44vh; overflow-y: auto; border: 1px solid var(--edge); border-radius: 4px; margin-top: 0.5em; }
+.programme button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid rgba(58, 47, 85, 0.5); border-radius: 0; background: none; }
+
+/* The way in. */
+#door { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1.2em; background: radial-gradient(ellipse at 50% 60%, #1a1030 0%, var(--dark) 70%); }
+#door h1 { font-weight: normal; font-size: clamp(2.2em, 9vw, 4.6em); letter-spacing: 0.22em; margin: 0; color: var(--magenta); text-shadow: 0 0 34px rgba(255, 103, 253, 0.45); }
+#door .under { color: var(--quiet); font-style: italic; margin: 0.2em 0 2em; letter-spacing: 0.08em; }
+#door .small { color: var(--quiet); max-width: 34em; font-size: 0.92em; margin-top: 2.4em; }
+#doorForm { display: flex; flex-direction: column; gap: 0.9em; align-items: center; }
+#walkIn { font-size: 1.25em; padding: 0.45em 1.6em; border-color: var(--magenta); color: var(--magenta); }
+#name { width: 11em; text-align: center; }
+
+/* A thumb's joystick, drawn where the thumb comes down. */
+#stick { position: fixed; z-index: 3; width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 1px solid rgba(233, 222, 245, 0.35); border-radius: 50%; pointer-events: none; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 103, 253, 0.4); }
+
+/* A phone held upright: the talk becomes a drawer that comes up from the bottom. */
+@media (max-width: 720px) {
+  #panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 0; height: 56vh; z-index: 7; border-radius: 10px 10px 0 0; }
+  #where { max-width: 58vw; }
+  #place { font-size: 1.3em; }
+  #about { display: none; }
+  #block { display: none; }
+  #lantern.corner { bottom: 170px; }
+}

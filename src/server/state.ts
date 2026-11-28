@@ -1,67 +1,67 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
 
 /**
- * The shared state: everything that changes while people play.
+ * What everyone in a cavern needs to see change: who's here and where, and
+ * (in the Magic Lantern) what's showing.
  *
- * Colyseus watches these objects and sends each change to every player
- * automatically. Only the server ever writes to them. A player's client
- * reads them and draws; when the player does something, the client *asks*
- * the server (see WorldRoom.ts), and the server decides.
+ * Colyseus watches these objects and sends every change to every browser in
+ * the room. Only the server writes to them. A browser reads them and draws,
+ * and when its traveller does something it *asks* the server (CavernRoom.ts).
  *
- * What never changes (roads, junctions, where each trouble sits) isn't here.
- * It's in the world (rules/firstSlice.ts), which the server and every client
- * already have.
+ * The cavern itself isn't here: its walls never change, and each browser
+ * works them out for itself (world/cavern.ts). Nor is the Mood's talk, which
+ * is sent as messages, since it's long and only ever added to.
  *
  * Every field has a default. A field without one starts out `undefined`, and
- * `undefined + 1` is NaN, which is how the first players walked off the map.
+ * `undefined + 1` is NaN: that's how, in an earlier Magentoid, the first
+ * travellers walked off the map.
  */
 
 export const Player = schema(
   {
     name: t.string().default(""),
-    road: t.string().default(""),
+    /** Signed in to magenta, so the name is really theirs. A guest's is only what they typed. */
+    known: t.boolean().default(false),
     x: t.number().default(0),
-    /** Which way they're walking: -1, 0 or 1. */
-    walking: t.number().default(0),
-    /** The trouble they've sat down with, or "" if none. */
-    sittingWith: t.string().default(""),
-    /** Their move for this round, or "" while they're still choosing. */
-    move: t.string().default(""),
+    z: t.number().default(0),
+    /** Which way they face, in radians. */
+    facing: t.number().default(0),
+    /** In the circle: connected to the cavern's call. */
+    voice: t.boolean().default(false),
+    /** Allowed to speak in it, not only to listen. */
+    mic: t.boolean().default(false),
+    speaking: t.boolean().default(false),
+    /** The bench they're sitting on in the Magic Lantern, or -1. */
+    seat: t.number().default(-1),
   },
   "Player",
 );
 export type Player = SchemaType<typeof Player>;
 
-/**
- * One trouble's Session, and how its current round is going. What the thing
- * is and whether it needs a band never change, so they're in the world, not here.
- */
-export const Mending = schema(
+/** What's on in the Magic Lantern. world/show.ts explains each field, and how browsers keep time from them. */
+export const Showing = schema(
   {
-    // These three mirror `Session` in rules/session.ts.
-    discord: t.number().default(0),
-    trust: t.number().default(0),
-    playedBy: t.array("string"),
-
-    /** What it needs, once the band has listened enough to hear it. "" until then (see server/needs.ts). */
-    need: t.string().default(""),
-
-    /** What happened in the last round, in words. */
-    story: t.array("string"),
-    /** Seconds left before the round is played without whoever hasn't chosen. 0 when nobody's waiting. */
-    countdown: t.number().default(0),
+    kind: t.string().default(""),
+    src: t.string().default(""),
+    title: t.string().default(""),
+    poster: t.string().default(""),
+    page: t.string().default(""),
+    audio: t.boolean().default(false),
+    by: t.string().default(""),
+    playing: t.boolean().default(false),
+    position: t.number().default(0),
+    at: t.number().default(0),
   },
-  "Mending",
+  "Showing",
 );
-export type Mending = SchemaType<typeof Mending>;
+export type Showing = SchemaType<typeof Showing>;
 
-export const WorldState = schema(
+export const CavernState = schema(
   {
-    /** By Colyseus session id. */
+    /** By session id: Colyseus gives each connection one. */
     players: t.map(Player),
-    /** By trouble id. */
-    mendings: t.map(Mending),
+    show: Showing,
   },
-  "WorldState",
+  "CavernState",
 );
-export type WorldState = SchemaType<typeof WorldState>;
+export type CavernState = SchemaType<typeof CavernState>;

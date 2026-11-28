@@ -1,136 +1,204 @@
-# How Magentoid is built
+# How it's built
 
-Magentoid is two programs that share one rulebook:
+This is for reading the code. It goes in the order that makes each part easiest to follow: what never changes
+first, then the server, then the browser.
 
-- **The server** (`src/server/`) holds the one true world: where everyone stands, what's mended, whose turn it is. It runs on [Colyseus](https://docs.colyseus.io/).
-- **The browser** (`src/client/`) draws that world and sends the server your requests. It runs on [Phaser](https://docs.phaser.io/phaser/getting-started/what-is-phaser).
-- **The rules** (`src/rules/`) are plain TypeScript functions with no framework in them. Both programs import them, and the tests check them without starting either one.
+Every file opens with a comment that says what it's for and why it's the way it is. This page is the map
+between them.
 
-This page goes through each tool: what it is, what Magentoid uses it for, which files to read, and where its own documentation is. The same links are across the top of the game. To watch the machinery while you play, press **`** (backtick) or click **debug**. [Reading the debug panel](#reading-the-debug-panel) at the end explains every line.
+## The shape of it
 
-## The life of a keypress
+```
+            magenta                         PickiPedia          delivery-kid
+        (Moods, sign-in)                (the list of Releases)   (their files)
+               ▲   ▲                            ▲                    ▲
+     asks what's│   │ your own words,           │                    │
+     been said  │   │ straight from             │                    │
+               │   │ your browser               │                    │
+        ┌──────┴───┼────────────────────────────┴──┐                 │
+        │  the game's server (src/server)          │                 │
+        │  one room for each cavern in use         │                 │
+        └──────▲───────────────────────────────────┘                 │
+               │ who's where, what's showing                         │
+        ┌──────┴────────────────┐        voices, a shared screen     │
+        │ your browser           │◄──────────────────────────────►  other browsers
+        │ (src/client)           │        (straight across)          │
+        └────────────────────────┴───────────────────────────────────┘
+                                      the film itself
+```
 
-Follow one press of → from your finger to everyone's screen, and you've seen the whole design:
+Three things are worth holding on to:
 
-1. **Phaser** notices the key is down. `RoadScene.walk()` reads it every frame, and only when your direction *changes* does it call `ask("walk", 1)`.
-2. **The Colyseus client** sends `walk 1` to the server over a WebSocket.
-3. **The Colyseus server** passes it to `WorldRoom`'s `onMessage("walk")` handler. The handler checks it (a client can send anything) and sets `player.walking = 1`.
-4. Every 50 ms the room's **tick** (`setTimestep`) moves each walking player with `walk()` from `rules/world.ts`. The road's ends and the speed come from the rules, not the browser.
-5. **Schema** notices that `player.x` changed. Twenty times a second, Colyseus sends every client a *patch* of only what changed.
-6. Back in the browser, `room.state` now holds the new `x`. Each frame, `RoadScene.update()` reads it, and `Figure.easeToward()` slides your figure part of the way there, so walking looks smooth between patches.
+1. **The server never carries sound or pictures.** Voices and shared screens go straight between browsers.
+   Films come from wherever they're kept. The server only says who's where and what's on.
+2. **The server never writes to magenta.** It reads what's public. When you say something in a Mood, by
+   typing or aloud, your own browser posts it, as you.
+3. **Nobody stores a cavern.** Its walls are worked out from its Mood's name, the same way on the server and
+   in every browser.
 
-Steps 1–2 are you *asking*. Steps 3–5 are the server *deciding*. Step 6 is the browser *drawing*. The browser never moves you itself. If it did, two players could disagree about where you are.
+## What never changes: `src/world`
 
-## TypeScript
+Read these first. They have no network and no screen in them, only rules, and each has tests beside it
+(`*.test.ts`) that say what it promises.
 
-The language everything's written in: JavaScript with types, checked before it runs. `npm run check` runs the checker (`tsc`).
-
-- **In Magentoid:** strict mode, plus "no unused names" (`tsconfig.json`). The types catch a wrong field name or a forgotten case before anyone plays.
-- **Docs:** [The TypeScript Handbook](https://www.typescriptlang.org/docs/handbook/intro.html).
-
-## Phaser 4: drawing and input
-
-A 2D game framework for the browser. It owns a `<canvas>`, runs a loop about 60 times a second, and gives you things to draw and ways to hear the keyboard.
-
-What Magentoid uses, and where:
-
-| Phaser idea | What it does here | Where |
-|---|---|---|
-| `Phaser.Game` config | Screen size (960×540), and `Scale.FIT` to fit any window | `client/main.ts` |
-| A **Scene**, with `create()` and `update()` | `create()` sets up keys and the panel once. `update()` runs every frame and redraws from `room.state`. | `client/RoadScene.ts` |
-| **Game objects**: `Text`, `Container`, `circle`, `triangle`, `rectangle` | Everything you see is made of flat shapes and text. There are no image files. | `client/figures.ts`, `client/scenery.ts`, `client/troubles.ts` |
-| **Camera**: `setBounds`, `centerOnX`, `setScrollFactor(0)` | Follows you along the road and stops at its ends. Things with scroll factor 0 (the hint, the panel) stay put on the screen. | `RoadScene.drawRoad()`, `RoadScene.update()` |
-| **Keyboard**: `createCursorKeys`, `keydown-X` events, `resetKeys` | Arrows are *held* and read every frame. Other keys are *pressed* and handled once. | `RoadScene.create()`, `RoadScene.onPress()` |
-| **Tweens** | Fades out the "Mended!" message | `RoadScene.say()` |
-
-Magentoid doesn't use Phaser's physics. Movement is decided on the server, so there's nothing for physics to do in the browser.
-
-- **Docs:** [What is Phaser](https://docs.phaser.io/phaser/getting-started/what-is-phaser) · [Scenes](https://docs.phaser.io/phaser/concepts/scenes) · [Game objects](https://docs.phaser.io/phaser/concepts/gameobjects) · [Text](https://docs.phaser.io/phaser/concepts/gameobjects/text) · [Cameras](https://docs.phaser.io/phaser/concepts/cameras) · [Input](https://docs.phaser.io/phaser/concepts/input) · [API reference](https://docs.phaser.io/api-documentation/api-documentation)
-
-## Colyseus 0.18: the shared world
-
-A multiplayer server for Node. Players join a **room**. The room holds a **state** and keeps every player's copy of it in sync.
-
-**On the server** (`server/WorldRoom.ts`):
-
-| Colyseus idea | What it does here |
+| File | What it decides |
 |---|---|
-| `class WorldRoom extends Room` | The one world everybody walks in |
-| `onCreate()` | Sets up a Mending for every trouble, and starts the tick |
-| `onMessage("walk" / "step" / "sitDown" / "play" / "getUp")` | The five requests a player can make. Each one is checked against the rules before anything changes. |
-| `onJoin()` / `onLeave()` | Gives you a unique name and a place to stand; lets go of you when you leave |
-| `setTimestep(fn, 50)` | The tick: moves walkers, counts down rounds |
-| `maxMessagesPerSecond = 30` | Disconnects a client that floods the server |
+| `rng.ts` | Random numbers that come out the same every time, from a piece of text. |
+| `atlas.ts` | Which caverns there are and which tunnels join them, from magenta's list of Moods. |
+| `cavern.ts` | One cavern's shape: walls, tunnel mouths, rocks, fire. Where you can stand, and how a step slides round things. |
+| `people.ts` | The emergents' colours, a colour for everybody else, and what a guest may call themself. |
+| `show.ts` | What a pasted link turns out to be, and how a film's place is reckoned from one shared clock. |
 
-**The state** (`server/state.ts`) is written with [`@colyseus/schema`](https://docs.colyseus.io/state/schema). Declaring the fields lets Colyseus send only what changed, 20 times a second (its default patch rate). Every field has a default: a field without one starts out `undefined`, and that's how the first players walked off the map as `NaN`.
+`cavern.ts` holds the one piece of geometry in the game. A cavern is a ring of distances: "the wall is this
+far from the middle, in this direction", all the way round. Standing inside is "nearer the middle than the
+wall, and not inside a rock". Walking is "go where you meant to, then settle to the nearest place you can
+stand", which is what makes a traveller slide along a wall instead of stopping dead. The straight walk from
+each tunnel to the fire is kept clear of rocks, and that's the whole reason every tunnel can be reached from
+every other. A test walks each one to prove it.
 
-**In the browser** (`client/main.ts`, `client/RoadScene.ts`), the SDK (`@colyseus/sdk`) does the rest:
+## The server: `src/server`
 
-- `new Client(location.origin)` and `joinOrCreate("world", { name })` connect you.
-- `room.state` is your live copy of the world. It's read-only to you.
-- `room.send(type, message)` makes a request. In Magentoid every request goes through `RoadScene.ask()`.
-- `room.onStateChange` fires on each patch, `room.onLeave` when the connection drops, and `room.ping` measures the round trip.
+| File | What it does |
+|---|---|
+| `config.ts` | The settings, and the three ways to run it. |
+| `magenta.ts` | The only file that asks magenta anything. Boils each answer down to what the game shows. |
+| `keeper.ts` | One listener for the whole server, so magenta is asked each thing once. |
+| `tickets.ts` | How a room knows you're who magenta says you are. |
+| `releases.ts` | PickiPedia's list of Releases, as things that can be put on. |
+| `state.ts` | What Colyseus sends to everyone in a cavern: who's there and where, and what's showing. |
+| `CavernRoom.ts` | One cavern. Every request a browser can make, and the check each gets. |
+| `main.ts` | The front door: the rooms, and the few questions a browser asks before walking in. |
+| `gateway.ts`, `standin.ts` | For working on your own machine: a stand-in for magenta, and a way to reach it. |
 
-- **Docs:** [Getting started](https://docs.colyseus.io/getting-started) · [Rooms](https://docs.colyseus.io/room) · [State](https://docs.colyseus.io/state) · [Schema](https://docs.colyseus.io/state/schema) · [State callbacks](https://docs.colyseus.io/state/callbacks) · [Client SDK](https://docs.colyseus.io/sdk)
+### How it hears a Mood without leaning on magenta
 
-## Vite: one command to run it
+Reading a Mood's talk is a heavy thing to ask of magenta: a second or more of its time, and a hundred
+kilobytes or four. So the keeper asks for it as seldom as it can:
 
-A development server and bundler. `npm run dev` serves the game to your browser and, through the `colyseus/vite` plugin, runs the Colyseus server alongside it on the same port (15100). Save a file and the browser reloads.
+- Every three seconds it asks one small question that magenta answers from memory, for every Mood at once:
+  "what's happening right now?". The answer says when something was last said in each Mood.
+- Only when that time has changed, in a cavern with somebody in it, does it ask for that Mood's new talk, and
+  then only for what came after the last line it has.
+- Reads of a Mood's talk go one at a time, never side by side.
+- With nobody in any cavern, it asks nothing.
 
-Two things worth knowing:
-- **The server reloads on every save.** The plugin keeps a room's state across a reload, so a mended trouble stays mended. To get a fresh world, stop `npm run dev` and start it again.
-- **`npm run build` and then `npm start`** make the version you'd deploy: a built page, plus a small server (with [Express](https://expressjs.com/) serving the files) on the same port.
+The same small question says which emergents are at work where, which is what the lights by the fires are.
 
-- **In Magentoid:** `vite.config.ts`.
-- **Docs:** [Vite guide](https://vite.dev/guide/)
+### How it knows who you are
 
-## Vitest: the tests
+Only magenta knows who's signed in. When the game is served from magenta's own address, your browser sends
+magenta's sign-in cookie along with its first question (`/game/hello`). The server passes that one cookie to
+magenta, asks "whose browser is this?", and gives your browser a **ticket**: your name, an hour it runs out,
+and a signature only this server can make. You show the ticket at each cavern. The server keeps no cookie and
+no list of who's signed in.
 
-A test runner that speaks TypeScript. `npm test` runs every `*.test.ts`.
+Anyone without a ticket is a guest, and types a name. A guest can't take a name that's somebody's: a stranger
+who types "justin" walks in as "~justin".
 
-- `rules/*.test.ts` test the rules as plain functions, with no server or screen involved. That's why the rules are kept apart.
-- `server/WorldRoom.test.ts` boots a real Colyseus server with `@colyseus/testing` and plays a whole Session with two clients.
-- **Docs:** [Vitest guide](https://vitest.dev/guide/) · [API](https://vitest.dev/api/)
+### What a room trusts
 
-## Reading the debug panel
+Nothing. A browser *asks*; the room decides (`CavernRoom.ts`):
 
-Press **`** (backtick) or click **debug** at the top. Opening the game with `?debug` in the address starts it open. The panel sits beside the game, and the game shrinks to make room.
+- **Walking.** Your browser moves you at once, so it feels quick, and tells the room where you are ten times a
+  second. The room checks each step is one you could have walked, to a place you can stand. If not, it tells
+  you where you really are.
+- **The circle.** The room says who's in it and whether each may speak. It passes call set-up notes only
+  between two people who are both in it.
+- **The screen.** A link is worked out on the server (`world/show.ts`), never trusted from the browser. Anyone
+  may put on a Release or a YouTube video. Only somebody signed in may make everyone's browser fetch from an
+  address of their own choosing.
 
-![The debug panel beside the game, sitting with the banjo after two Listens](debug-panel.png)
+## The browser: `src/client`
 
-**frame (Phaser)**
-- `fps`: frames drawn per second. Phaser aims for your screen's refresh rate.
-- `renderer`: WebGL, or Canvas if WebGL isn't available.
-- `camera left`: the road pixel at the left edge of the screen. Watch it stop changing at the start of a road: that's `setBounds`.
+`main.ts` is the only file that knows all the parts. It walks your traveller, and when you pass through a
+tunnel it tells every part the cavern has changed.
 
-**connection (Colyseus)**
-- `room`, `you`: the room's id and your session id. `players` in the state is keyed by session id.
-- `ping`: the round trip to the server, measured every 2 seconds.
-- `patches in`: state patches arriving per second. It's about 20 while anything is changing, and 0 when the world is still: Colyseus sends nothing if nothing changed.
-- `messages out`: your requests per second. Hold → and it stays at 0 after the first one: only *changes* of direction are sent. The server cuts off a client at 30.
-- `last sent`: the last request, as it went out.
+| Part | Files | What it does |
+|---|---|---|
+| The line to the server | `net.ts` | Which room you're in; leaving one and joining the next; the server's clock. |
+| Drawing | `scene/` | `stage.ts` the camera, `cavernView.ts` the rock, `figures.ts` travellers and emergents' lights, `screen.ts` the Magic Lantern's screen. |
+| Steering | `input.ts` | Keys, or a thumb. |
+| What's over the cave | `hud/` | `feedPanel.ts` the talk, `mapPanel.ts` the map, `callBar.ts` the circle's bar, `programme.ts` choosing a film, `markdown.ts` making a message safe to show. |
+| The circle | `voice/` | `mesh.ts` browser-to-browser connections, `call.ts` the microphone, `segmenter.ts` and `scribe.ts` writing what you say into the Mood. |
+| The Magic Lantern | `theater/` | `players.ts` the two things that play, `theater.ts` keeping yours in step. |
+| Your words to magenta | `magenta.ts` | Saying something in a Mood, posting a memo. |
 
-**you, as the server has it**
-- `x` is the server's word on where you are. `drawn x` is where your figure is on screen, and `gap` is the difference. While you walk, the gap holds steady at about 14 px: the browser trails the server a little as it eases toward each patch. Stop, and it closes to 0. A big jump (stepping onto another road) skips the easing. Sitting down, you're drawn in your seat around the trouble, so then the gap is just how far your seat is from where you stood.
-- `walking` is what the server is doing; `asked for` is what your browser last requested. They differ only for the moment a message is on its way.
-- `sitting with` and `move` show your Session, if you're in one.
+### Drawing a cave with no pictures
 
-**what's near (rules/world.ts)**
-- The junction, trouble and resident you're close enough to use, with the distances that count as close (`REACH`, `EARSHOT`). These are the same functions the server uses to check your requests.
+The rock is one sheet of triangles, pulled up into walls wherever `world/cavern.ts` says the wall is
+(`scene/cavernView.ts`). Each face is one flat colour. The camera never turns: it looks north and down, so
+the walls to the south, nearest the camera, are kept low like the cut-away front of a doll's house. The rock
+at the far end of each tunnel is left black, which reads as the tunnel going on.
 
-**the trouble you're sitting with**
-- `discord`, `trust`, whether the need is heard yet, the round's `countdown`, and who's `played by` so far. These are the numbers from `rules/session.ts`, live.
+Only a handful of real lights are lit at once (your lantern, the fire, two crystals, the water, any emergents
+at work). Everything else that glows is a soft round picture added over the top, which costs almost nothing.
 
-**everyone**
-- Every player in the room, on every road, from `room.state.players`. You're marked `*`.
+### How a message is made safe
 
-**Things to try with it open:**
-1. Walk right and let go. Watch `x`, `drawn x` and the gap.
-2. Open a second tab with another `?name=`. Watch `patches in` jump while the other player walks, though you're standing still.
-3. Sit down with the banjo (Space) and press 1 a few times. Watch `trust` climb until the need is heard.
-4. Tap ← and → quickly and watch `messages out`.
+Messages are markdown, and anyone can sign in to magenta and write one. `hud/markdown.ts` escapes every
+character that means something to a browser first, and then builds back only what a message is allowed to
+become: bold, a link, a recording's player. Its tests throw scripts at it.
 
-## What isn't in it yet
+### How what you say gets written down
 
-- **[Tiled](https://doc.mapeditor.org/)** for drawing maps: planned, once the roads come from magenta's real Moods. Today they're written out by hand in `rules/firstSlice.ts`.
-- **Signing in.** Names are whatever you type, so mends aren't kept. See the README.
+In a Mood's cavern, signed in, joining the circle starts the scribe:
+
+1. `call.ts` listens to your microphone many times a second and decides whether you're speaking.
+2. `segmenter.ts` decides where one thing you said ends: after a pause of a little over a second, or at a
+   minute. It drops silence and coughs. It also keeps to magenta's pace (six voice requests a minute from
+   one browser) by holding a memo open until there's room.
+3. `scribe.ts` records each piece and posts it to magenta as a voice memo, then as a message linking the
+   memo. magenta's own Scribe writes the words out after the link. That's the same road a memo takes from
+   magenta's page, so the emergents read it the same way, and "Magent, …" said aloud wakes magent.
+
+So the record is "a few seconds behind": as long as it takes you to finish a sentence, and magenta to hear it.
+
+### How everyone sees the same moment of a film
+
+The room keeps a few facts (`world/show.ts`): what's on, whether it's playing, and "it was at second 42 when
+my clock said so". Each browser asks the server's clock a few times on arriving (`net.ts`), and from then on
+can work out where the film should be right now. A few times a second `theater/theater.ts` compares that
+with its own player, and if they've drifted more than a second and a half apart, moves the player. Nobody's
+browser is in charge. Pause, and you've changed the room's facts, and every browser follows.
+
+A film that plays in a `<video>` is painted onto the stone screen in the cavern too. YouTube plays inside its
+own frame, which a page may show but not copy, so for YouTube the stone shows a card and the picture is in the
+page.
+
+## Trying it on your own machine
+
+```
+npm run standin
+GATEWAY=1 MAGENTA_URL=http://127.0.0.1:4900 npm run dev
+```
+
+The stand-in (`src/server/standin.ts`) answers the same addresses in the same shapes as magenta, keeps the
+same rules about writing, and signs you in with a link: `/standin/signin/justin`. It doesn't transcribe: a
+memo's "words" only say that it was heard. `tools/standin.ts` puts a little talk in it to start with.
+
+The gateway (`GATEWAY=1`) makes the game's own address answer for magenta's paths too, by passing them to the
+stand-in, cookies and all. That's how the real deployment looks to a browser. It refuses to point anywhere
+but your own machine.
+
+## The tests
+
+`npm test` runs three kinds:
+
+- **The rules** (`src/world/*.test.ts`, `src/client/**/*.test.ts`): plain functions, plain answers.
+- **Reading magenta** (`src/server/magenta.test.ts`, `keeper.test.ts`): against answers copied from the real
+  magenta, and against the stand-in.
+- **The rooms** (`src/server/CavernRoom.test.ts`): the real server, real clients, a stand-in magenta behind.
+
+And one that isn't run by `npm test`, because it needs a browser:
+
+```
+node tools/playtest.mjs http://localhost:15100
+```
+
+Two pretend people, each in a browser of their own, walk in, talk, and watch a film. It checks that sound
+really arrives, that each one's words land in the Mood under their own name, and that the film is at the same
+second for both. To check the real layout (the game under `/magentoid/`, magenta at the same address), run
+`tools/front.mjs` in front and aim the playtest at `http://localhost:5300/magentoid`.
+
+In the browser's console, `magentoid` is the game's parts as they are now: `magentoid.link.state` is what the
+room last said.
