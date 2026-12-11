@@ -109,3 +109,8 @@ made. The only music is what people put on in the Magic Lantern, and that's musi
 - **Content warnings on Releases.** magenta is getting a veil for videos that carry one. The Magic Lantern
   doesn't know about it yet.
 - **Trophy cases** for the on-chain merch, and anything to *do* down here beyond being together.
+
+## License
+
+The Rabbithole Bacon License 1.0, as in magenta, Rabbithole, arthel, PickiPedia and maybelle-config: see
+[LICENSE.MD](LICENSE.MD).

@@ -2,6 +2,7 @@
   "name": "magentoid",
   "version": "2.0.0",
   "description": "The caverns under magenta: walk into a Mood, read it, talk in it, and watch something together.",
+  "license": "SEE LICENSE IN LICENSE.MD",
   "scripts": {
     "dev": "vite",
     "test": "vitest run",
